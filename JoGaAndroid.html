@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Papan Gandaan JoGa</title>
+  <style>
+    body { 
+      font-family: Arial, sans-serif; 
+      text-align: center; 
+      margin: 0; 
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(to bottom right, #2980b9, #6dd5fa, #ffffff);
+    }
+    .container {
+      width: 95%;
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    svg { 
+      border: 1px solid #ddd; 
+      margin-top: 20px; 
+      background: #fafafa; 
+      border-radius: 8px;
+      width: 100%;
+      height: auto;
+    }
+    .dot { fill: red; opacity: 0.3; }
+    .axis-label { font-size: 12px; font-weight: bold; }
+    .garis-hijau { stroke: #2ecc71; stroke-width: 2; opacity: 0.8; }
+    .garis-kuning { stroke: #f39c12; stroke-width: 2; opacity: 0.8; }
+    .titik-aktif { fill: #e74c3c; r: 6; opacity: 1; animation: popIn 0.5s ease-out forwards; }
+    .animate-line { stroke-dasharray: 400; stroke-dashoffset: 400; animation: drawLine 0.7s linear forwards; }
+    @keyframes drawLine { to { stroke-dashoffset: 0; } }
+    @keyframes popIn { from { r: 0; opacity: 0; } to { r: 6; opacity: 1; } }
+    button { 
+      margin: 5px; 
+      padding: 12px 18px; 
+      border-radius: 8px; 
+      border: none;
+      background: #3498db;
+      color: white;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:hover {
+      background: #2980b9;
+      transform: translateY(-2px);
+    }
+    input {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin: 0 5px;
+      font-size: 16px;
+      width: 70px;
+      text-align: center;
+    }
+    .input-group {
+      margin: 10px 0;
+    }
+    .feedback {
+      min-height: 28px;
+      margin: 15px 0;
+      font-weight: bold;
+      font-size: 18px;
+    }
+    .correct { color: #27ae60; }
+    .wrong { color: #c0392b; }
+    h2 {
+      color: #2c3e50;
+      margin-bottom: 20px;
+      font-size: 22px;
+    }
+    .instructions {
+      font-size: 14px;
+      color: #7f8c8d;
+      margin: 15px 0;
+      padding: 10px;
+      background: #f8f9fa;
+      border-radius: 6px;
+    }
+    footer {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Papan Gandaan JoGa</h2>
+    
+    <div class="instructions">
+      Masukkan nombor kumpulan dan ahli, kemudian tekan "Papar Soalan" untuk melihat titik bulat yang berwarna merah bagi garisan melintang dan menegak. Akhir sekali, kira semua titik bulat yang berwarna merah untuk mendapatkan jawapan iaitu gandaan bagi nombor ahli.
+    </div>
+
+    <div class="input-group">
+      <label>Kumpulan: <input type="number" id="kumpulan" min="1" max="12" value="3"></label>
+      <label>Ahli: <input type="number" id="ahli" min="1" max="12" value="4"></label>
+    </div>
+    
+    <div>
+      <button onclick="paparSoalan()">📊 Papar Soalan</button>
+      <button onclick="semak()">✅ Semak Jawapan</button>
+      <button onclick="setSemula()" style="background: #e74c3c;">🔄 Set Semula</button>
+    </div>
+
+    <div id="soalan" class="feedback"></div>
+    
+    <div class="input-group">
+      <label>Jawapan murid: <input type="number" id="jawapanMurid"></label>
+    </div>
+    
+    <div id="maklum" class="feedback"></div>
+
+    <!-- SVG responsive -->
+    <svg id="board" viewBox="0 0 520 520" preserveAspectRatio="xMidYMid meet"></svg>
+
+    <!-- Audio -->
+    <audio id="correctSound">
+      <source src="https://assets.mixkit.co/sfx/preview/mixkit-correct-answer-tone-2870.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="wrongSound">
+      <source src="https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3" type="audio/mpeg">
+    </audio>
+    
+    <footer>
+      <p>© 2025 CIKGU THIEN - Papan Gandaan JoGa</p>
+    </footer>
+  </div>
+
+  <script>
+    const size = 12, spacing = 35, offset = 30;
+    const svg = document.getElementById("board");
+    const correctSound = document.getElementById("correctSound");
+    const wrongSound = document.getElementById("wrongSound");
+
+    // Initialize the board
+    function initBoard() {
+      svg.innerHTML = '';
+      for (let i = 1; i <= size; i++) {
+        let xLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        xLabel.setAttribute("x", offset + i * spacing);
+        xLabel.setAttribute("y", offset - 10);
+        xLabel.setAttribute("class", "axis-label");
+        xLabel.textContent = i;
+        svg.appendChild(xLabel);
+
+        let yLabel = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        yLabel.setAttribute("x", offset - 20);
+        yLabel.setAttribute("y", offset + i * spacing + 5);
+        yLabel.setAttribute("class", "axis-label");
+        yLabel.textContent = i;
+        svg.appendChild(yLabel);
+      }
+
+      for (let i = 1; i <= size; i++) {
+        let hLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        hLine.setAttribute("x1", offset + spacing);
+        hLine.setAttribute("x2", offset + size * spacing);
+        hLine.setAttribute("y1", offset + i * spacing);
+        hLine.setAttribute("y2", offset + i * spacing);
+        hLine.setAttribute("stroke", "#eee");
+        hLine.setAttribute("stroke-width", "1");
+        svg.appendChild(hLine);
+        
+        let vLine = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        vLine.setAttribute("x1", offset + i * spacing);
+        vLine.setAttribute("x2", offset + i * spacing);
+        vLine.setAttribute("y1", offset + spacing);
+        vLine.setAttribute("y2", offset + size * spacing);
+        vLine.setAttribute("stroke", "#eee");
+        vLine.setAttribute("stroke-width", "1");
+        svg.appendChild(vLine);
+      }
+
+      dots = [];
+      for (let y = 1; y <= size; y++) {
+        for (let x = 1; x <= size; x++) {
+          let circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          circle.setAttribute("cx", offset + x * spacing);
+          circle.setAttribute("cy", offset + y * spacing);
+          circle.setAttribute("r", 3);
+          circle.setAttribute("class", "dot");
+          svg.appendChild(circle);
+          dots.push({x, y, el: circle});
+        }
+      }
+    }
+
+    let garisH = [], garisV = [], titikAktif = [];
+    let jawapanBetul = null, kumpulan = null, ahli = null;
+    let dots = [];
+
+    function paparSoalan() {
+      setSemula();
+      kumpulan = parseInt(document.getElementById("kumpulan").value);
+      ahli = parseInt(document.getElementById("ahli").value);
+
+      if (!kumpulan || !ahli || kumpulan < 1 || kumpulan > 12 || ahli < 1 || ahli > 12) {
+        document.getElementById("maklum").innerHTML = "⚠️ Isi nombor kumpulan dan ahli antara 1 hingga 12.";
+        document.getElementById("maklum").className = "feedback wrong";
+        return;
+      }
+
+      jawapanBetul = kumpulan * ahli;
+      document.getElementById("soalan").innerHTML =
+        `<span>${kumpulan} <b>×</b> ${ahli} <b>=</b> ?</span>`;
+      document.getElementById("soalan").className = "feedback";
+
+      for (let i = 1; i <= kumpulan; i++) {
+        let line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", offset + spacing);
+        line.setAttribute("x2", offset + size * spacing);
+        line.setAttribute("y1", offset + i * spacing);
+        line.setAttribute("y2", offset + i * spacing);
+        line.setAttribute("class", "garis-hijau animate-line");
+        line.style.animationDelay = `${i*0.1}s`;
+        svg.appendChild(line);
+        garisH.push(line);
+      }
+
+      for (let j = 1; j <= ahli; j++) {
+        let line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", offset + j * spacing);
+        line.setAttribute("x2", offset + j * spacing);
+        line.setAttribute("y1", offset + spacing);
+        line.setAttribute("y2", offset + size * spacing);
+        line.setAttribute("class", "garis-kuning animate-line");
+        line.style.animationDelay = `${j*0.1}s`;
+        svg.appendChild(line);
+        garisV.push(line);
+      }
+
+      let delay = 0.1;
+      for (let i = 1; i <= kumpulan; i++) {
+        for (let j = 1; j <= ahli; j++) {
+          let found = dots.find(d => d.x === j && d.y === i);
+          if (found) {
+            found.el.setAttribute("class", "titik-aktif");
+            found.el.style.animationDelay = `${delay}s`;
+            titikAktif.push(found.el);
+            delay += 0.05;
+          }
+        }
+      }
+      
+      document.getElementById("jawapanMurid").focus();
+    }
+
+    function semak() {
+      const jawapanMurid = parseInt(document.getElementById("jawapanMurid").value);
+
+      if (jawapanBetul === null) {
+        document.getElementById("maklum").innerHTML = "⚠️ Tekan 'Papar Soalan' dahulu.";
+        document.getElementById("maklum").className = "feedback wrong";
+        return;
+      }
+
+      if (!isNaN(jawapanMurid)) {
+        if (jawapanMurid === jawapanBetul) {
+          document.getElementById("maklum").innerHTML = "✅ Betul! Tahniah 🎉";
+          document.getElementById("maklum").className = "feedback correct";
+          correctSound.play();
+        } else {
+          document.getElementById("maklum").innerHTML = `❌ Salah. Jawapan betul ialah ${jawapanBetul}.`;
+          document.getElementById("maklum").className = "feedback wrong";
+          wrongSound.play();
+        }
+      } else {
+        document.getElementById("maklum").innerHTML = "⚠️ Sila isi jawapan anda dahulu.";
+        document.getElementById("maklum").className = "feedback wrong";
+      }
+    }
+
+    function setSemula() {
+      garisH.forEach(g => g.parentNode && g.parentNode.removeChild(g));
+      garisV.forEach(g => g.parentNode && g.parentNode.removeChild(g));
+      titikAktif.forEach(t => t.setAttribute("class", "dot"));
+      garisH = []; 
+      garisV = []; 
+      titikAktif = [];
+      document.getElementById("maklum").innerHTML = "";
+      document.getElementById("soalan").innerHTML = "";
+      document.getElementById("jawapanMurid").value = "";
+      jawapanBetul = null;
+    }
+
+    document.getElementById("jawapanMurid").addEventListener("keypress", function(event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        semak();
+      }
+    });
+
+    window.onload = function() {
+      initBoard();
+      document.getElementById("kumpulan").value = 3;
+      document.getElementById("ahli").value = 4;
+      document.getElementById("kumpulan").focus();
+    };
+  </script>
+</body>
+</html>
